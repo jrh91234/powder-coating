@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spray Pretreatment Quality Dashboard</title>
+    
+    <!-- Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@2.1.0/dist/chartjs-plugin-annotation.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; }
+        
+        /* Custom Range Slider */
+        input[type=range] { -webkit-appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%;
+            background: currentColor; cursor: pointer; margin-top: -6px; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3); border: 2px solid white;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 4px; cursor: pointer; background: #e2e8f0; border-radius: 2px;
+        }
+        /* Color variants for sliders */
+        .slider-blue input[type=range]::-webkit-slider-thumb { background: #3b82f6; }
+        .slider-orange input[type=range]::-webkit-slider-thumb { background: #f97316; }
+        .slider-emerald input[type=range]::-webkit-slider-thumb { background: #10b981; }
+        .slider-indigo input[type=range]::-webkit-slider-thumb { background: #6366f1; }
+        .slider-purple input[type=range]::-webkit-slider-thumb { background: #9333ea; }
+        .slider-rose input[type=range]::-webkit-slider-thumb { background: #e11d48; }
+        .slider-yellow input[type=range]::-webkit-slider-thumb { background: #facc15; }
+        
+        .tank-card.active { border: 2px solid #3b82f6; background-color: rgba(59, 130, 246, 0.05); transform: scale(1.02); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .hide { display: none; }
+        
+        /* Chart Container */
+        .chart-container { position: relative; height: 350px; width: 100%; }
+
+        /* Animation */
+        @keyframes pulse-border {
+            0% { border-color: rgba(99, 102, 241, 0.5); box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4); }
+            70% { border-color: rgba(99, 102, 241, 0); box-shadow: 0 0 0 10px rgba(99, 102, 241, 0); }
+            100% { border-color: rgba(99, 102, 241, 0); box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+        }
+        .recommend-pulse {
+            animation: pulse-border 2s infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-900 pb-20">
+
+    <div class="max-w-7xl mx-auto p-4 md:p-8">
+        
+        <!-- Header -->
+        <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-6 text-center md:text-left">
+            <div class="flex items-center gap-4">
+                <div class="w-14 h-14 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl flex items-center justify-center text-white shadow-xl">
+                    <i data-lucide="cloud-rain" class="w-7 h-7"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-black tracking-tight leading-none">ระบบควบคุมคุณภาพน้ำ Spray Pretreatment</h1>
+                    <p class="text-blue-600 font-bold text-xs uppercase tracking-widest mt-2">โรงพ่นสีและงาน CNC (ระบบพ่นฉีด - จำลองแบบไร้ขีดจำกัด)</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                 <!-- Reset Button -->
+                <button onclick="resetToDefaults()" class="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-colors" title="รีเซตค่าทั้งหมดเป็นค่าเริ่มต้น">
+                    <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                </button>
+                <div class="flex bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
+                    <button class="px-4 py-2 rounded-lg text-xs font-black bg-blue-600 text-white shadow-md">TH</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-[2rem] shadow-sm border border-slate-200">
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">ปริมาณการใช้น้ำสะสมรวม (Total Daily)</p>
+                <p class="text-2xl font-mono font-black text-slate-800"><span id="val-total-daily">0</span> <small class="text-xs uppercase">L/Day</small></p>
+                <div class="mt-2 flex gap-2 text-[9px] font-bold">
+                    <span class="bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full">RO: <span id="val-daily-ro">0</span> L</span>
+                    <span class="bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-full">TAP: <span id="val-daily-tap">0</span> L</span>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-[2rem] shadow-sm border border-slate-200">
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">อัตราการเติม RO สุทธิ</p>
+                <p id="val-net-fill" class="text-2xl font-mono font-black text-emerald-600">+0 <small class="text-xs uppercase">L/Hr</small></p>
+                <div class="mt-2 text-[9px] text-slate-400 font-bold uppercase tracking-tighter">Capacity: <span id="disp-capacity-stat">500</span> L/H</div>
+            </div>
+            <div class="bg-white p-6 rounded-[2rem] shadow-sm border border-slate-200">
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">เวลาฟื้นตัว (Recovery)</p>
+                <p class="text-2xl font-mono font-black text-indigo-600"><span id="val-recovery-time">0</span> <small class="text-xs uppercase">Hr</small></p>
+                <div class="mt-2 text-[9px] text-slate-400 font-bold uppercase tracking-tighter">After Batch 1</div>
+            </div>
+            <div class="bg-indigo-600 p-6 rounded-[2rem] shadow-xl text-white flex flex-col justify-between">
+                <div>
+                    <p class="text-[10px] font-black opacity-60 uppercase tracking-widest mb-1">Efficiency Ratio (Total)</p>
+                    <p class="text-2xl font-mono font-black">1 : <span id="val-turnover">0.0</span></p>
+                    <div class="mt-1 text-[9px] opacity-80 font-bold uppercase tracking-tighter">Sum of Turnovers per Day</div>
+                </div>
+                
+                <div class="border-t border-indigo-500 pt-3 mt-2 grid grid-cols-2 gap-y-2 gap-x-4">
+                    <div class="flex justify-between items-center text-[9px]">
+                        <span class="opacity-70 font-bold">Tank 5</span>
+                        <span class="font-mono font-bold bg-indigo-700/50 px-1.5 py-0.5 rounded text-indigo-100">1:<span id="val-turnover-5">0.0</span></span>
+                    </div>
+                    <div class="flex justify-between items-center text-[9px]">
+                        <span class="opacity-70 font-bold">Tank 6</span>
+                        <span class="font-mono font-bold bg-indigo-700/50 px-1.5 py-0.5 rounded text-indigo-100">1:<span id="val-turnover-6">0.0</span></span>
+                    </div>
+                    <div class="flex justify-between items-center text-[9px]">
+                        <span class="opacity-70 font-bold">Tank 9</span>
+                        <span class="font-mono font-bold bg-indigo-700/50 px-1.5 py-0.5 rounded text-indigo-100">1:<span id="val-turnover-9">0.0</span></span>
+                    </div>
+                    <div class="flex justify-between items-center text-[9px]">
+                        <span class="opacity-70 font-bold">Tank 10</span>
+                        <span class="font-mono font-bold bg-indigo-700/50 px-1.5 py-0.5 rounded text-indigo-100">1:<span id="val-turnover-10">0.0</span></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alert -->
+        <div class="bg-indigo-600 text-white p-4 rounded-3xl mb-8 flex items-center gap-4 shadow-lg border border-indigo-400">
+            <div class="p-2 bg-white/20 rounded-xl"><i data-lucide="info" class="w-6 h-6"></i></div>
+            <div class="text-sm font-bold tracking-tight leading-tight">
+                System Active: 
+                <span class="font-normal ml-2 opacity-90">ระบบจำลองการทำงานแบบ Real-time พร้อมฟังก์ชัน Local Storage (จำค่าที่คุณปรับแต่งไว้เมื่อปิด/เปิดใหม่) และ AI Advisor สำหรับช่วยตัดสินใจ</span>
+            </div>
+        </div>
+
+        <!-- Process Map -->
+        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 mb-8 overflow-hidden">
+            <div class="flex items-center gap-3 mb-6">
+                <i data-lucide="activity" class="text-blue-600 w-5 h-5"></i>
+                <h2 class="text-sm font-black text-slate-800 uppercase tracking-widest">แผนผังขั้นตอนการ Spray และระบบน้ำ</h2>
+            </div>
+            <div class="overflow-x-auto pb-4 scrollbar-hide">
+                <div class="flex gap-4 min-w-[1100px]" id="tank-container">
+                    <!-- Tank Cards will be injected here by JS -->
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- LEFT COLUMN: CONTROLS -->
+            <div class="lg:col-span-4 space-y-6">
+                
+                <!-- Recommendation -->
+                <div id="rec-card" class="bg-white p-6 rounded-3xl shadow-sm border border-indigo-100">
+                    <div class="flex items-center gap-2 mb-4">
+                        <i data-lucide="calculator" class="text-indigo-500 w-5 h-5"></i>
+                        <h3 class="text-xs font-black uppercase tracking-widest leading-tight text-indigo-800">คำนวณอัตรา Overflow ทางทฤษฎี</h3>
+                    </div>
+                    <div class="text-3xl font-mono font-black mb-2 text-indigo-600">
+                        <span id="val-rec-overflow">0</span> <small class="text-sm">L/H</small>
+                    </div>
+                    <p class="text-[10px] opacity-70 leading-relaxed font-medium italic text-slate-500">
+                        * อัตราที่ต้องเปิดเพื่อรักษาค่าให้ได้ตามเกณฑ์โดยไม่เปลี่ยนน้ำ
+                    </p>
+                </div>
+                
+                <!-- AI Strategy Advisor (CONSOLIDATED) -->
+                <div id="ai-advisor-card" class="bg-gradient-to-br from-slate-800 to-slate-900 text-white p-6 rounded-3xl shadow-xl border border-slate-700 recommend-pulse hide">
+                    <div class="flex items-center gap-2 mb-4 text-yellow-400">
+                        <i data-lucide="bot" class="w-5 h-5"></i>
+                        <h3 class="text-xs font-black uppercase tracking-widest leading-tight">AI Strategy Advisor</h3>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <div class="text-[10px] uppercase text-slate-400 font-bold mb-1">คำแนะนำสำหรับ Tank <span id="txt-advisor-tank"></span></div>
+                        <div class="text-2xl font-bold text-white leading-tight" id="txt-advisor-decision">Analyzing...</div>
+                    </div>
+
+                    <div class="p-3 bg-white/10 rounded-xl mb-4 border border-white/10">
+                        <div class="text-[10px] text-slate-300 italic" id="txt-advisor-reason">...</div>
+                    </div>
+                    
+                    <!-- CONSOLIDATED CONTROLS -->
+                    <div class="pt-4 border-t border-slate-700 space-y-5">
+                         
+                         <!-- Batch % Selection -->
+                         <div>
+                             <div class="flex justify-between items-center text-[10px] font-black text-slate-300 uppercase mb-2">
+                                <span>1. ปริมาณการเปลี่ยนน้ำ (Batch %)</span>
+                                <span class="text-blue-400" id="disp-batch-pct">50%</span>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="setBatchPct(25)" class="btn-batch flex-1 py-1.5 rounded-lg text-[9px] font-bold border bg-slate-700 text-slate-300 border-slate-600 hover:bg-slate-600">25%</button>
+                                <button onclick="setBatchPct(50)" class="btn-batch flex-1 py-1.5 rounded-lg text-[9px] font-bold border bg-blue-500 text-white border-blue-500 shadow-md">50%</button>
+                                <button onclick="setBatchPct(75)" class="btn-batch flex-1 py-1.5 rounded-lg text-[9px] font-bold border bg-slate-700 text-slate-300 border-slate-600 hover:bg-slate-600">75%</button>
+                                <button onclick="setBatchPct(100)" class="btn-batch flex-1 py-1.5 rounded-lg text-[9px] font-bold border bg-slate-700 text-slate-300 border-slate-600 hover:bg-slate-600">100%</button>
+                            </div>
+                         </div>
+
+                        <!-- Reset Simulator Slider (for 5/9) -->
+                        <div id="manual-reset-control">
+                            <div class="flex justify-between items-center mb-1">
+                                 <label class="text-[10px] font-black text-slate-300 uppercase flex items-center gap-1">
+                                    <i data-lucide="refresh-cw" class="w-3 h-3 text-yellow-400"></i> 2. จำลองรีเซตบ่อนี้ที่ชั่วโมง
+                                 </label>
+                                 <span class="text-yellow-400 font-bold text-xs">Hr <span id="disp-reset-hour">0</span></span>
+                            </div>
+                            <input type="range" min="0" max="24" step="1" value="0" id="input-reset-hour" class="w-full h-1.5 bg-slate-600 rounded-full accent-yellow-400 cursor-pointer slider-yellow" oninput="updateCalculations()">
+                            <p class="text-[9px] text-slate-500 mt-1">* เลื่อนไปที่ 0 = ไม่มีการรีเซต</p>
+                        </div>
+                        
+                        <!-- Auto-Linked Info (For 6, 10) -->
+                        <div id="linked-reset-info" class="hide p-3 bg-blue-900/50 rounded-lg border border-blue-800">
+                             <div class="flex items-center gap-2 mb-1">
+                                 <i data-lucide="link" class="w-4 h-4 text-blue-400"></i>
+                                 <span class="text-[10px] font-bold text-blue-300 uppercase">Linked to Planning</span>
+                             </div>
+                             <p class="text-[11px] text-white">
+                                 ใช้เวลาจาก <strong><span id="txt-linked-batch-name">...</span></strong><br>
+                                 ที่ชั่วโมง <span id="txt-linked-batch-hour" class="font-bold text-yellow-400">...</span>
+                             </p>
+                        </div>
+                        
+                         <!-- Batch 2 Control -->
+                         <div>
+                            <div class="flex justify-between items-center mb-1">
+                                 <label class="text-[10px] font-black text-slate-300 uppercase flex items-center gap-1">
+                                    <i data-lucide="clock" class="w-3 h-3 text-indigo-400"></i> 3. วางแผน Batch 2 (Tank 6)
+                                 </label>
+                                 <div class="flex items-center gap-2">
+                                    <span class="text-indigo-400 font-bold text-xs">Hr <span id="disp-batch2-hour">0</span></span>
+                                    <button onclick="toggleBatch(2)" id="btn-toggle-batch2" class="text-[9px] px-2 py-0.5 rounded font-bold transition-colors">ON</button>
+                                 </div>
+                            </div>
+                            <input type="range" min="0" max="24" step="1" value="5" id="input-batch2-hour" class="w-full h-1.5 bg-slate-600 rounded-full accent-indigo-400 cursor-pointer slider-indigo" oninput="updateCalculations()">
+                            <div class="flex justify-between mt-1">
+                                <span class="text-[9px] text-slate-400 cursor-pointer hover:text-white underline" onclick="syncBatch(2)">[ใช้ค่าแนะนำ: Hr <span id="val-rec-batch2">--</span>]</span>
+                            </div>
+                        </div>
+
+                        <!-- Batch 3 Control -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                 <label class="text-[10px] font-black text-slate-300 uppercase flex items-center gap-1">
+                                    <i data-lucide="clock" class="w-3 h-3 text-purple-400"></i> 4. วางแผน Batch 3 (Tank 10)
+                                 </label>
+                                 <div class="flex items-center gap-2">
+                                     <span class="text-purple-400 font-bold text-xs">Hr <span id="disp-batch3-hour">0</span></span>
+                                     <button onclick="toggleBatch(3)" id="btn-toggle-batch3" class="text-[9px] px-2 py-0.5 rounded font-bold transition-colors">ON</button>
+                                 </div>
+                            </div>
+                            <input type="range" min="0" max="24" step="1" value="12" id="input-batch3-hour" class="w-full h-1.5 bg-slate-600 rounded-full accent-purple-400 cursor-pointer slider-purple" oninput="updateCalculations()">
+                            <div class="flex justify-between mt-1">
+                                <span class="text-[9px] text-slate-400 cursor-pointer hover:text-white underline" onclick="syncBatch(3)">[ใช้ค่าแนะนำ: Hr <span id="val-rec-batch3">--</span>]</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Zirconium Toggle (Only visible when tank 7-8 selected) -->
+                <div id="zirc-toggle-card" class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 hide">
+                    <div class="flex items-center gap-2 mb-4 text-purple-600 font-black text-xs uppercase tracking-widest">
+                        <i data-lucide="layers" class="w-4 h-4"></i> เลือกค่าที่ต้องการตรวจสอบ
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="updateZircParam('pH')" id="btn-zirc-ph" class="flex-1 py-3 rounded-2xl text-xs font-black transition-all border bg-purple-600 text-white shadow-lg">pH (4.8-5.4)</button>
+                        <button onclick="updateZircParam('pt')" id="btn-zirc-pt" class="flex-1 py-3 rounded-2xl text-xs font-black transition-all border bg-slate-50 text-slate-400 border-slate-200">Concentration (pt)</button>
+                    </div>
+                </div>
+
+                 <!-- Control Limit Settings -->
+                 <div class="bg-white p-6 rounded-3xl shadow-sm border border-rose-100 ring-2 ring-rose-50 slider-rose">
+                    <div class="flex items-center gap-2 mb-6 text-rose-600 font-black text-xs uppercase tracking-widest">
+                        <i data-lucide="target" class="w-4 h-4"></i> ตั้งค่าเกณฑ์ควบคุม (Control Target)
+                    </div>
+                    <div id="limit-controls-dynamic" class="space-y-4">
+                        <!-- Dynamic content based on selected tank -->
+                    </div>
+                </div>
+
+                <!-- Line Dynamics -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 slider-blue">
+                    <div class="flex items-center gap-2 mb-6 text-slate-400">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                        <h3 class="text-xs font-black text-slate-700 uppercase tracking-widest">ข้อมูลสายการผลิต (Line Dynamics)</h3>
+                    </div>
+                    <div class="space-y-6">
+                        <div>
+                            <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-tighter">
+                                <span>ความเร็วไลน์ (m/min)</span>
+                                <span><span id="disp-line-speed">3</span> m/min</span>
+                            </div>
+                            <input type="range" min="0.5" max="10" step="0.1" value="3" id="input-line-speed" oninput="updateCalculations()">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-tighter">
+                                <span>ระยะ Drain Zone (m)</span>
+                                <span><span id="disp-drain-zone">3</span> m</span>
+                            </div>
+                            <input type="range" min="1" max="10" step="0.5" value="3" id="input-drain-zone" oninput="updateCalculations()">
+                        </div>
+                        <div class="bg-blue-50 p-3 rounded-xl border border-blue-100">
+                            <div class="flex justify-between text-[10px] font-bold text-blue-800">
+                                <span>Calculated Drain Time:</span>
+                                <span><span id="val-drain-time">1.00</span> min</span>
+                            </div>
+                            <div class="flex justify-between text-[10px] font-bold text-emerald-600 mt-1">
+                                <span>Effective Drag-out:</span>
+                                <span><span id="val-effective-drag-disp">0.0</span> L/H</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                 <!-- Initial Value -->
+                <div class="bg-white p-6 rounded-3xl shadow-lg border border-blue-100 ring-2 ring-blue-50 slider-blue">
+                    <div class="flex items-center gap-2 mb-6 text-blue-600 font-black text-xs uppercase tracking-widest">
+                        <i data-lucide="play-circle" class="w-4 h-4"></i> ค่าน้ำในบ่อปัจจุบัน (Initial Value)
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-end mb-2">
+                            <label class="text-[11px] font-bold text-slate-500 uppercase tracking-tighter">Current in Tank <span id="txt-init-tank-id"></span></label>
+                            <span class="text-blue-600 font-mono font-black text-lg"><span id="disp-init-val">0</span> <span id="txt-init-unit"></span></span>
+                        </div>
+                        <input type="range" id="input-init-val" oninput="handleInitialValueChange(this.value)">
+                    </div>
+                </div>
+
+                <!-- Source Concentration -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 slider-orange">
+                    <div class="flex items-center gap-2 mb-6 text-orange-600 font-black text-xs uppercase tracking-widest">
+                        <i data-lucide="flask-conical" class="w-4 h-4"></i> ความเข้มข้นสารเคมีต้นทาง
+                    </div>
+                    <div class="space-y-6">
+                        <div>
+                            <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-tighter">
+                                <span>Degreasing Source Cond (Tank 1-4 &#8594; 5,6)</span>
+                                <span class="text-orange-600 font-mono font-bold"><span id="disp-deg-cond">50,000</span> us/cm</span>
+                            </div>
+                            <input type="range" min="1000" max="100000" step="1000" value="50000" id="input-deg-cond" oninput="updateCalculations()">
+                        </div>
+                        
+                        <!-- NEW pH control -->
+                        <div>
+                            <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-tighter">
+                                <span>Degreasing pH</span>
+                                <span class="text-orange-600 font-mono font-bold"><span id="disp-deg-ph">13.0</span></span>
+                            </div>
+                            <input type="range" min="10" max="14" step="0.1" value="13" id="input-deg-ph" oninput="updateCalculations()">
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-50 slider-blue">
+                             <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-tighter">
+                                <span>Tank 5 Carryover (to Tank 6)</span>
+                                <span class="text-blue-600 font-mono font-bold"><span id="disp-tank5-carry">5,000</span> us/cm</span>
+                            </div>
+                            <input type="range" min="0" max="20000" step="100" value="5000" id="input-tank5-carry" oninput="updateCalculations()">
+                        </div>
+                        <div class="pt-2 border-t border-slate-50 slider-blue">
+                             <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-tighter">
+                                <span>Tank 9 Carryover (to Tank 10)</span>
+                                <span class="text-blue-600 font-mono font-bold"><span id="disp-tank9-carry">1,000</span> us/cm</span>
+                            </div>
+                            <input type="range" min="0" max="10000" step="100" value="1000" id="input-tank9-carry" oninput="updateCalculations()">
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-50">
+                            <div class="flex justify-between items-end mb-2">
+                                <label class="text-[11px] font-bold text-slate-500 uppercase tracking-tighter">ปริมาณน้ำยาติดชิ้นงาน (Max)</label>
+                                <span class="text-slate-800 font-mono font-black"><span id="disp-drag-out">25</span> <small class="text-[9px]">L/H</small></span>
+                            </div>
+                            <input type="range" min="0.1" max="50" step="0.1" value="25" id="input-drag-out" oninput="updateCalculations()">
+                            <p class="text-[9px] text-slate-400 mt-1 italic">* ปรับลดลงต่ำกว่า 1.0 หากชิ้นงานแบนเรียบและไม่อุ้มน้ำ</p>
+                            
+                            <div class="flex flex-col gap-1 mt-2 bg-emerald-50 p-2 rounded-lg border border-emerald-100">
+                                <div class="flex justify-between text-[10px] font-bold text-emerald-700">
+                                    <span class="flex items-center gap-1"><i data-lucide="undo-2" class="w-3 h-3"></i> Returned:</span>
+                                    <span><span id="val-returned">0.0</span> L/H</span>
+                                </div>
+                                <div class="flex justify-between text-[10px] font-black text-emerald-800 border-t border-emerald-200 pt-1 mt-1">
+                                    <span>Effective Drag-out:</span>
+                                    <span><span id="val-effective-drag">0.0</span> L/H</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Inlet Quality -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 slider-indigo">
+                    <div class="flex items-center gap-2 mb-6 text-indigo-600 font-black text-xs uppercase tracking-widest">
+                        <i data-lucide="beaker" class="w-4 h-4"></i> คุณภาพน้ำเริ่มต้น (ขาเข้า)
+                    </div>
+                    <div class="space-y-6">
+                        <div>
+                            <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-tighter">
+                                <span>Spray RO Inlet (6, 10)</span>
+                                <span class="text-blue-600 font-mono font-bold"><span id="disp-ro-inlet">10</span> us/cm</span>
+                            </div>
+                            <input type="range" min="0" max="150" step="1" value="10" id="input-ro-inlet" oninput="updateCalculations()">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-tighter">
+                                <span>Spray Tap Inlet (5, 9)</span>
+                                <span class="text-emerald-600 font-mono font-bold">pH <span id="disp-tap-inlet">6.5</span></span>
+                            </div>
+                            <input type="range" min="4" max="9" step="0.1" value="6.5" id="input-tap-inlet" oninput="updateCalculations()">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RO Storage -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 slider-emerald">
+                    <div class="flex items-center gap-2 mb-6 text-emerald-600 font-black text-xs uppercase tracking-widest">
+                        <i data-lucide="database" class="w-4 h-4"></i> การจัดการถังพักน้ำ RO (บ่อ 6, 10)
+                    </div>
+                    <div class="space-y-8">
+                        <div>
+                             <div class="flex justify-between items-end mb-3">
+                                <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider">กำลังการผลิต RO (L/H)</label>
+                                <span class="text-lg font-mono font-black text-emerald-600"><span id="disp-ro-prod">500</span> <small class="text-[10px]">L/H</small></span>
+                            </div>
+                            <input type="range" min="100" max="5000" step="50" value="500" id="input-ro-prod" oninput="updateCalculations()">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-end mb-3">
+                                <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider">ความจุถังพัก RO (L)</label>
+                                <span class="text-lg font-mono font-black text-emerald-600"><span id="disp-storage-cap">2,000</span> <small class="text-[10px]">L</small></span>
+                            </div>
+                            <input type="range" min="1000" max="100000" step="1000" value="2000" id="input-storage-cap" oninput="updateCalculations()">
+                        </div>
+
+                        <div id="alert-storage" class="p-4 rounded-2xl bg-rose-50 border border-rose-100 flex items-start gap-3 hide">
+                            <i data-lucide="triangle-alert" class="text-rose-500 w-5 h-5 mt-1 shrink-0"></i>
+                            <div class="text-[11px] font-bold text-rose-700 leading-tight">
+                                <span id="txt-alert-msg">น้ำ RO ไม่พอสำหรับการเปลี่ยนรอบแรก!</span> <br>
+                                <span class="text-[9px] opacity-80 font-normal text-rose-600">Shortage: <span id="val-storage-shortage">0</span> L</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Overflow Scaling -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 slider-blue">
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="flex items-center gap-2 text-blue-500 font-black text-xs uppercase tracking-widest">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4"></i> สรุปปริมาณการใช้น้ำ (Overflow ต่อบ่อ)
+                        </div>
+                        <button onclick="applyAllRecommended()" class="flex items-center gap-1 text-[9px] font-bold bg-indigo-600 text-white px-2 py-1 rounded-lg hover:bg-indigo-700 transition-colors shadow-sm cursor-pointer">
+                            <i data-lucide="wand-2" class="w-3 h-3"></i> ใช้ค่าแนะนำทั้งหมด
+                        </button>
+                    </div>
+                    <div class="space-y-6" id="overflow-controls">
+                        <!-- Controls for Tank 5, 6, 9, 10 injected via JS -->
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- RIGHT COLUMN: CHARTS -->
+            <div class="lg:col-span-8 space-y-8">
+                
+                <!-- Purity Chart -->
+                <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-200">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
+                        <div>
+                            <h3 class="text-xl font-black text-slate-800 uppercase tracking-tight">การพยากรณ์ค่าน้ำ - <span id="chart-title-tank"></span></h3>
+                            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-widest mt-1">
+                                Source: <span id="chart-source-val"></span> | Target: <span id="chart-target-val"></span>
+                            </p>
+                        </div>
+                        <div id="status-badge" class="px-6 py-3 rounded-2xl border flex flex-col items-center shadow-md bg-emerald-50 border-emerald-100 text-emerald-600">
+                            <span class="text-[10px] font-black uppercase mb-1 opacity-60">สถานะ</span>
+                            <span class="text-xl font-mono font-black" id="val-status-text">SAFE</span>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="purityChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Storage Chart -->
+                <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-center mb-10">
+                        <h3 class="text-xl font-black text-slate-800 uppercase tracking-tight">กราฟจำลองระดับน้ำในถังพัก RO (Planning)</h3>
+                        <div class="flex gap-4">
+                            <div class="bg-blue-50 p-2 rounded-xl text-[10px] font-black text-blue-600 uppercase tracking-tighter">RO PROD: <span id="disp-chart-ro-prod">500</span> L/H</div>
+                            <div class="bg-indigo-50 p-2 rounded-xl text-[10px] font-black text-indigo-600 uppercase tracking-tighter">Usage: <span id="val-ro-usage">0</span> L/H</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="storageChart"></canvas>
+                    </div>
+                    <!-- Recommendation for Batch Change Timing -->
+                    <div class="mt-4 p-4 bg-emerald-50 rounded-xl border border-emerald-100 flex items-center justify-between">
+                         <span class="text-xs font-bold text-emerald-800 uppercase">เวลาที่แนะนำสำหรับการเปลี่ยนบ่อ 10 (Batch 2)</span>
+                         <span class="text-lg font-bold text-emerald-600" id="txt-calc-fail-hour-disp">--</span>
+                    </div>
+                </div>
+
+                <!-- Analysis Text -->
+                <div class="mt-8 p-8 bg-slate-900 rounded-[2.5rem] text-white shadow-2xl">
+                    <div class="flex items-start gap-6 text-xs leading-loose font-bold">
+                        <div class="p-4 rounded-2xl shadow-xl bg-blue-600"><i data-lucide="info" class="w-8 h-8"></i></div>
+                        <div>
+                            <span class="text-blue-400 uppercase tracking-[0.2em] block mb-3 underline underline-offset-8 decoration-2 italic font-black">วิเคราะห์เชิงลึก (Sync Strategy):</span> 
+                            1. <strong>Quality Sync:</strong> ระบบคำนวณพบว่าน้ำในบ่อ 6 จะเริ่มสกปรกเกินเกณฑ์ที่ชั่วโมงที่ <span id="txt-calc-fail-hour-6" class="text-yellow-400">--</span> และบ่อ 10 ที่ชั่วโมง <span id="txt-calc-fail-hour-10" class="text-purple-400">--</span> <br/>
+                            2. <strong>Auto-Suggestion:</strong> ใช้ปุ่ม [ตั้งค่านี้] ด้านซ้ายเพื่อตั้งเวลาเปลี่ยนน้ำ Batch 2 และ 3 ให้ตรงกับจุดที่น้ำเริ่มเสียพอดี <br/>
+                            3. <strong>Mixing Update:</strong> เมื่อเปลี่ยนน้ำ x% ค่าน้ำจะลดลงเพียงสัดส่วนที่เลือก ไม่ได้รีเซตเป็น 0 ซึ่งสมจริงตามหน้างานครับ
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- CONSTANT FOR STORAGE KEY ---
+            const STORAGE_KEY = 'spray_pretreatment_config_v2'; // Updated key version
+
+            // --- State ---
+            let state = {
+                lineSpeed: 3,
+                drainZone: 3,
+                dragOutRate: 25,
+                
+                degreasingCond: 50000,
+                degreasingPH: 13.0,
+                tank5CondSource: 5000,
+                tank9CondSource: 1000,
+                
+                roInletCond: 10,
+                tapInletPH: 6.5,
+                
+                selectedTankId: '5',
+                activeSubParam: 'pH', 
+                
+                initialTankValues: { "5": 11.5, "6": 150, "7-8_pH": 5.1, "7-8_pt": 1.2, "9": 5.5, "10": 150 },
+                overflowRates: { "5": 300, "6": 300, "9": 100, "10": 300 },
+                controlLimits: { "5": 9, "6": 150, "7-8_pH_min": 4.8, "7-8_pH_max": 5.4, "7-8_pt_min": 0.6, "7-8_pt_max": 2.0, "9": 9, "10": 150 },
+                
+                roProductionRate: 500,
+                roStorageCapacity: 2000,
+                batchChangePercent: 50,
+                
+                // Planning State
+                batch2Hour: 5,
+                batch3Hour: 12,
+                tankResetHour: 0,
+                
+                // Toggle States (On/Off) - New
+                batch2Enabled: true,
+                batch3Enabled: true,
+                
+                // Calculated State
+                calculatedFailHour: -1,
+                failHour6: -1,
+                failHour10: -1
+            };
+
+            // --- Default State for Reset ---
+            const defaultState = JSON.parse(JSON.stringify(state)); // Deep copy
+
+            const tankConfigs = [
+                { id: "1-4", name: "Spray Degreasing (ด่างแก่)", type: 'chem' },
+                { id: "5", name: "Spray Rinse 1 (ประปา)", type: 'rinse', unit: 'pH', limitVal: 9, source: 'clean', inletVal: 6.5 },
+                { id: "6", name: "Spray Rinse 2 (RO)", type: 'rinse', unit: 'us/cm', limitVal: 150, source: 'ro', inletVal: 10 },
+                { id: "7-8", name: "Zirconium Ceramic Coating", type: 'chem', params: { pH: {min:4.8, max:5.4, unit:'pH'}, pt: {min:0.6, max:2.0, unit:'pt'} } },
+                { id: "9", name: "Spray Rinse 3 (ประปา)", type: 'rinse', unit: 'pH', limitVal: 9, source: 'clean', inletVal: 6.5 },
+                { id: "10", name: "Spray Rinse 4 (RO)", type: 'rinse', unit: 'us/cm', limitVal: 150, source: 'ro', inletVal: 10 }
+            ];
+
+            let purityChart = null;
+            let storageChart = null;
+            const tankVolume = 3000;
+
+            // --- Local Storage Functions ---
+            function saveState() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                } catch (e) {
+                    console.error("Could not save state", e);
+                }
+            }
+
+            function loadState() {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        // Merge saved state with current structure to support new fields
+                        state = { ...state, ...parsed };
+                        // Deep merge nested objects if needed (simple spread is okay for flat objects, but nested needs care)
+                        // For safety, let's manually merge nested objects known to exist
+                        if(parsed.initialTankValues) state.initialTankValues = { ...defaultState.initialTankValues, ...parsed.initialTankValues };
+                        if(parsed.overflowRates) state.overflowRates = { ...defaultState.overflowRates, ...parsed.overflowRates };
+                        if(parsed.controlLimits) state.controlLimits = { ...defaultState.controlLimits, ...parsed.controlLimits };
+                    }
+                } catch (e) {
+                    console.error("Could not load state", e);
+                }
+            }
+            
+            window.resetToDefaults = function() {
+                if(confirm('คุณต้องการรีเซตค่าทั้งหมดเป็นค่าเริ่มต้นหรือไม่?')) {
+                    state = JSON.parse(JSON.stringify(defaultState));
+                    saveState();
+                    // Force reload to re-populate UI cleanly
+                    location.reload();
+                }
+            }
+
+            // --- UI Sync Functions ---
+            function syncDOMToState() {
+                const setVal = (id, val) => {
+                    const el = document.getElementById(id);
+                    if (el) el.value = val;
+                };
+
+                setVal('input-line-speed', state.lineSpeed);
+                setVal('input-drain-zone', state.drainZone);
+                setVal('input-drag-out', state.dragOutRate);
+                
+                setVal('input-deg-cond', state.degreasingCond);
+                setVal('input-tank5-carry', state.tank5CondSource);
+                setVal('input-tank9-carry', state.tank9CondSource);
+                setVal('input-deg-ph', state.degreasingPH);
+                
+                setVal('input-ro-inlet', state.roInletCond);
+                setVal('input-tap-inlet', state.tapInletPH);
+                
+                setVal('input-storage-cap', state.roStorageCapacity);
+                setVal('input-ro-prod', state.roProductionRate);
+                setVal('input-batch2-hour', state.batch2Hour);
+                setVal('input-batch3-hour', state.batch3Hour);
+                setVal('input-reset-hour', state.tankResetHour);
+                
+                // Overflow inputs are handled by updateOverflowLabels/initOverflowControls
+                
+                // Update Button States
+                setBatchPct(state.batchChangePercent, false); // false = don't recalc yet
+                updateToggleBtnVisual('btn-toggle-batch2', state.batch2Enabled);
+                updateToggleBtnVisual('btn-toggle-batch3', state.batch3Enabled);
+            }
+
+
+            // --- Helper Functions ---
+            function getTankConfig(id) { return tankConfigs.find(t => t.id === id); }
+            
+            function getPrevTankConc(tankId, isPH) {
+                if (isPH) {
+                    if (tankId === "5") return state.degreasingPH; 
+                    if (tankId === "9") return state.initialTankValues["7-8_pH"]; 
+                    return 7;
+                } else {
+                    if (tankId === "6") return state.tank5CondSource; 
+                    if (tankId === "10") return state.tank9CondSource; 
+                    return state.degreasingCond;
+                }
+            }
+
+            function calculateDrainTime() {
+                return state.lineSpeed > 0 ? (state.drainZone / state.lineSpeed) : 0;
+            }
+
+            function calculateEffectiveDragOut() {
+                const dt = calculateDrainTime();
+                const factor = 1 / (1 + (dt * 1.5));
+                return state.dragOutRate * factor;
+            }
+
+            function calculateRecommendedRate(tankId) {
+                const config = getTankConfig(tankId);
+                if (!config || config.type !== 'rinse') return 0;
+
+                const minFlow = 100;
+                const isPH = config.unit === 'pH';
+                const limit = state.controlLimits[tankId];
+                const inlet = isPH ? state.tapInletPH : (config.source === 'ro' ? state.roInletCond : 0);
+                const prevConc = getPrevTankConc(tankId, isPH);
+                const effDragOut = calculateEffectiveDragOut();
+
+                if (isPH) {
+                    const ohLimit = Math.pow(10, limit - 14);
+                    const ohInlet = Math.pow(10, inlet - 14);
+                    const ohPrev = Math.pow(10, prevConc - 14);
+                    if (ohLimit >= ohPrev && limit >= 7) return minFlow; 
+                    if (Math.abs(ohLimit - ohInlet) < 1e-18) return 99999; 
+                    const qRequired = effDragOut * (ohPrev - ohLimit) / (ohLimit - ohInlet);
+                    return Math.max(minFlow, Math.round(qRequired));
+                } else {
+                    if (limit <= inlet) return 99999;
+                    const qRequired = effDragOut * (prevConc - limit) / (limit - inlet);
+                    return Math.max(minFlow, Math.round(qRequired));
+                }
+            }
+            
+            // --- Helper: Simulate Fail Hour for Specific Tank ---
+            function simulateFailHour(tankId) {
+                const tank = getTankConfig(tankId);
+                const currentOverflow = state.overflowRates[tankId] || 0;
+                const limit = state.controlLimits[tankId];
+                const initialVal = state.initialTankValues[tankId] || 0;
+                const effDragOut = calculateEffectiveDragOut();
+                
+                const isPH = tank.unit === 'pH';
+                const prevConc = getPrevTankConc(tankId, isPH);
+                const inletVal = isPH ? state.tapInletPH : (tank.source === 'ro' ? state.roInletCond : 10);
+                
+                let currentVal = initialVal;
+                let failH = -1;
+                
+                if (isPH) {
+                    const ohPrev = Math.pow(10, prevConc - 14);
+                    const ohIn = Math.pow(10, inletVal - 14);
+                    const ohSS = (effDragOut * ohPrev + currentOverflow * ohIn) / (effDragOut + currentOverflow);
+                    
+                    if(tankId === "6") currentVal = inletVal; 
+
+                    for (let h=0; h<=24; h++) {
+                        if (failH === -1 && currentVal > limit) failH = h;
+                        
+                        const ohCurrent = Math.pow(10, currentVal - 14);
+                        const ohNext = ohSS + (ohCurrent - ohSS) * Math.exp(-(currentOverflow / 3000));
+                        currentVal = 14 + Math.log10(ohNext);
+                    }
+                } else {
+                    const ssCond = (effDragOut * prevConc + currentOverflow * inletVal) / (effDragOut + currentOverflow);
+                    if(tankId === "6") currentVal = inletVal; 
+
+                    for (let h=0; h<=24; h++) {
+                        if (failH === -1 && currentVal > limit) failH = h;
+                        currentVal = ssCond + (currentVal - ssCond) * Math.exp(-(currentOverflow / 3000));
+                    }
+                }
+                return failH;
+            }
+
+            // --- Safe Update Helper ---
+            function safeSetText(id, text) {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.innerText = text;
+                }
+            }
+            
+            // --- Analyze Strategy ---
+            function analyzeStrategy(recOverflow) {
+                const tank = getTankConfig(state.selectedTankId);
+                if (!tank || tank.type !== 'rinse') return;
+
+                const advisorDecision = document.getElementById('txt-advisor-decision');
+                const advisorReason = document.getElementById('txt-advisor-reason');
+                const advisorCard = document.getElementById('ai-advisor-card');
+
+                if (!advisorDecision || !advisorReason || !advisorCard) return;
+                
+                if (recOverflow > 800 || recOverflow === 99999) {
+                     advisorDecision.innerText = "แนะนำ: RESET (เปลี่ยนน้ำ)";
+                     advisorDecision.className = "text-2xl font-bold text-rose-400 leading-tight";
+                     advisorReason.innerText = `ปริมาณ Overflow ที่ต้องใช้ (${recOverflow.toLocaleString()} L/H) สูงเกินจุดคุ้มทุน การเปลี่ยนน้ำใหม่ (Batch Change) จะประหยัดกว่า`;
+                     advisorCard.classList.remove('from-slate-800', 'to-slate-900');
+                     advisorCard.classList.add('from-rose-900', 'to-slate-900');
+                } else {
+                     advisorDecision.innerText = "แนะนำ: OVERFLOW (เลี้ยงน้ำ)";
+                     advisorDecision.className = "text-2xl font-bold text-emerald-400 leading-tight";
+                     advisorReason.innerText = `อัตรา Overflow ที่ต้องใช้ (${recOverflow.toLocaleString()} L/H) อยู่ในเกณฑ์ที่รับได้ สามารถเปิดน้ำเลี้ยงเพื่อรักษาค่ามาตรฐานได้ต่อเนื่อง`;
+                     advisorCard.classList.remove('from-rose-900', 'to-slate-900');
+                     advisorCard.classList.add('from-slate-800', 'to-slate-900');
+                }
+            }
+
+            // --- Core Logic ---
+            function updateCalculations() {
+                const getVal = (id) => {
+                    const el = document.getElementById(id);
+                    return el ? Number(el.value) : null;
+                };
+
+                // Read Values
+                state.lineSpeed = getVal('input-line-speed') || state.lineSpeed;
+                state.drainZone = getVal('input-drain-zone') || state.drainZone;
+                state.dragOutRate = getVal('input-drag-out') || state.dragOutRate;
+                
+                state.degreasingCond = getVal('input-deg-cond') || state.degreasingCond;
+                state.tank5CondSource = getVal('input-tank5-carry') || state.tank5CondSource;
+                state.tank9CondSource = getVal('input-tank9-carry') || state.tank9CondSource;
+                state.degreasingPH = getVal('input-deg-ph') || state.degreasingPH;
+                
+                state.roInletCond = getVal('input-ro-inlet') || state.roInletCond;
+                state.tapInletPH = getVal('input-tap-inlet') || state.tapInletPH;
+                
+                state.roStorageCapacity = getVal('input-storage-cap') || state.roStorageCapacity;
+                state.roProductionRate = getVal('input-ro-prod') || state.roProductionRate;
+                state.batch2Hour = getVal('input-batch2-hour') || state.batch2Hour;
+                state.batch3Hour = getVal('input-batch3-hour') || state.batch3Hour;
+                
+                const resetHourEl = document.getElementById('input-reset-hour');
+                if(resetHourEl) {
+                    state.tankResetHour = Number(resetHourEl.value);
+                    safeSetText('disp-reset-hour', state.tankResetHour === 0 ? "OFF" : state.tankResetHour);
+                }
+
+                ["5", "6", "9", "10"].forEach(id => {
+                    const el = document.getElementById(`input-overflow-${id}`);
+                    if(el) state.overflowRates[id] = Number(el.value);
+                });
+
+                if(getTankConfig(state.selectedTankId)?.type === 'rinse') {
+                     const limitEl = document.getElementById(`input-limit-${state.selectedTankId}`);
+                     if(limitEl) state.controlLimits[state.selectedTankId] = Number(limitEl.value);
+                }
+                
+                // SAVE STATE
+                saveState();
+
+                // Calcs
+                const drainTime = calculateDrainTime();
+                const effDragOut = calculateEffectiveDragOut();
+                const returned = state.dragOutRate - effDragOut;
+                
+                safeSetText('disp-line-speed', state.lineSpeed);
+                safeSetText('disp-drain-zone', state.drainZone);
+                safeSetText('val-drain-time', drainTime.toFixed(2));
+                safeSetText('txt-drain-time', drainTime.toFixed(2));
+                
+                safeSetText('disp-drag-out', state.dragOutRate);
+                safeSetText('val-effective-drag', effDragOut.toFixed(1));
+                safeSetText('val-effective-drag-disp', effDragOut.toFixed(1));
+                safeSetText('txt-eff-drag', effDragOut.toFixed(1));
+                safeSetText('txt-raw-drag', state.dragOutRate);
+                safeSetText('val-returned', returned.toFixed(1));
+
+                safeSetText('disp-deg-cond', state.degreasingCond.toLocaleString());
+                safeSetText('disp-deg-ph', state.degreasingPH.toFixed(1));
+                safeSetText('disp-tank5-carry', state.tank5CondSource.toLocaleString());
+                safeSetText('disp-tank9-carry', state.tank9CondSource.toLocaleString());
+                safeSetText('disp-ro-inlet', state.roInletCond);
+                safeSetText('disp-tap-inlet', state.tapInletPH);
+                
+                safeSetText('disp-ro-prod', state.roProductionRate.toLocaleString());
+                safeSetText('disp-storage-cap', state.roStorageCapacity.toLocaleString());
+                safeSetText('disp-batch-pct', state.batchChangePercent + '%');
+                safeSetText('disp-batch2-hour', state.batch2Enabled ? state.batch2Hour : "OFF");
+                safeSetText('disp-batch3-hour', state.batch3Enabled ? state.batch3Hour : "OFF");
+
+                if (state.selectedTankId !== '7-8' && getTankConfig(state.selectedTankId)?.type === 'rinse') {
+                     safeSetText(`disp-limit-${state.selectedTankId}`, state.controlLimits[state.selectedTankId]);
+                }
+
+                const roHourly = (state.overflowRates["6"] || 0) + (state.overflowRates["10"] || 0);
+                const tapHourly = (state.overflowRates["5"] || 0) + (state.overflowRates["9"] || 0);
+                const totalHourly = roHourly + tapHourly;
+                const roProd = state.roProductionRate;
+                const netFill = roProd - roHourly;
+
+                safeSetText('val-total-daily', (totalHourly * 24).toLocaleString());
+                safeSetText('val-daily-ro', (roHourly * 24).toLocaleString());
+                safeSetText('val-daily-tap', (tapHourly * 24).toLocaleString());
+                
+                const netFillEl = document.getElementById('val-net-fill');
+                if(netFillEl) {
+                    netFillEl.innerText = (netFill > 0 ? '+' : '') + netFill;
+                    netFillEl.className = `text-2xl font-mono font-black ${netFill > 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+                }
+
+                safeSetText('disp-capacity-stat', roProd.toLocaleString());
+
+                // Batch Vol Calculation based on %
+                const singleBatchVol = (tankVolume * state.batchChangePercent / 100);
+                safeSetText('val-batch-req', singleBatchVol.toLocaleString());
+                
+                const recTime = netFill > 0 ? (singleBatchVol / netFill).toFixed(1) : "∞";
+                safeSetText('val-recovery-time', recTime);
+                safeSetText('val-rec-batch2', recTime);
+                
+                // Calculate Fail Hours for Auto Suggestion
+                state.failHour6 = simulateFailHour('6');
+                state.failHour10 = simulateFailHour('10');
+                
+                safeSetText('val-rec-batch2', state.failHour6 > 0 ? state.failHour6 : "--");
+                safeSetText('val-rec-batch3', state.failHour10 > 0 ? state.failHour10 : "--");
+                safeSetText('txt-calc-fail-hour-6', state.failHour6 > 0 ? state.failHour6 : "Safe");
+                safeSetText('txt-calc-fail-hour-10', state.failHour10 > 0 ? state.failHour10 : "Safe");
+                
+                safeSetText('txt-calc-fail-hour-disp', state.failHour10 > 0 ? `ชั่วโมงที่ ${state.failHour10}` : "ยังอยู่ในเกณฑ์ (Safe)");
+                
+                const roStatusEl = document.getElementById('txt-ro-status');
+                if(roStatusEl) {
+                    if (netFill <= 0) {
+                        roStatusEl.innerText = "วิกฤต (ลดลงเรื่อยๆ)";
+                        roStatusEl.className = "text-rose-400 font-bold";
+                    } else {
+                        roStatusEl.innerText = "พร้อมใช้งาน";
+                        roStatusEl.className = "text-emerald-400 font-bold";
+                    }
+                }
+
+                // UI Visibility
+                const manualResetEl = document.getElementById('manual-reset-control');
+                const linkedInfoEl = document.getElementById('linked-reset-info');
+                
+                if (state.selectedTankId === '6' || state.selectedTankId === '10') {
+                    if(manualResetEl) manualResetEl.classList.add('hide');
+                    if(linkedInfoEl) {
+                        linkedInfoEl.classList.remove('hide');
+                        safeSetText('txt-linked-batch-name', state.selectedTankId === '6' ? 'Batch 2 (Tank 6)' : 'Batch 3 (Tank 10)');
+                        
+                        let displayHour = "OFF";
+                        if (state.selectedTankId === '6' && state.batch2Enabled) displayHour = state.batch2Hour;
+                        if (state.selectedTankId === '10' && state.batch3Enabled) displayHour = state.batch3Hour;
+                        safeSetText('txt-linked-batch-hour', displayHour);
+                    }
+                } else {
+                    if(manualResetEl) manualResetEl.classList.remove('hide');
+                    if(linkedInfoEl) linkedInfoEl.classList.add('hide');
+                }
+
+                ["5", "6", "9", "10"].forEach(id => {
+                    const rate = state.overflowRates[id] || 0;
+                    const daily = rate * 24;
+                    const to = (daily / tankVolume).toFixed(1);
+                    safeSetText(`val-turnover-${id}`, to);
+                });
+                
+                const totalTurnover = totalHourly > 0 ? ((totalHourly * 24) / tankVolume).toFixed(1) : "0.0";
+                safeSetText('val-turnover', totalTurnover);
+                
+                safeSetText('val-ro-usage', roHourly.toLocaleString());
+                safeSetText('disp-chart-ro-prod', roProd.toLocaleString());
+
+                let storageShortage = Math.max(0, singleBatchVol - state.roStorageCapacity);
+                if (storageShortage < 1) storageShortage = 0; 
+                
+                safeSetText('val-storage-shortage', Math.ceil(storageShortage).toLocaleString());
+                
+                const alertEl = document.getElementById('alert-storage');
+                if(alertEl) {
+                    if (storageShortage > 0) {
+                        alertEl.classList.remove('hide');
+                        safeSetText('txt-alert-msg', "น้ำไม่พอสำหรับเปลี่ยนบ่อ 6 (รอบแรก)!");
+                    } else {
+                        alertEl.classList.add('hide');
+                    }
+                }
+
+                renderProcessMap();
+                renderControlLimits(); 
+                updateOverflowLabels(); 
+                renderRecommendation();
+                renderInitialValueControl();
+                
+                const advisor = document.getElementById('ai-advisor-card');
+                if(getTankConfig(state.selectedTankId)?.type === 'rinse') {
+                    advisor.classList.remove('hide');
+                    safeSetText('txt-advisor-tank', state.selectedTankId);
+                    const rec = calculateRecommendedRate(state.selectedTankId);
+                    analyzeStrategy(rec, 0); 
+                } else {
+                    advisor.classList.add('hide');
+                }
+
+                drawCharts(effDragOut, netFill, singleBatchVol);
+            }
+
+            function renderProcessMap() {
+                const container = document.getElementById('tank-container');
+                if(!container) return;
+                container.innerHTML = '';
+                
+                tankConfigs.forEach((tank, idx) => {
+                    const isActive = state.selectedTankId === tank.id;
+                    let badge = '';
+                    if (tank.id === '7-8') badge = '<span class="bg-purple-500 text-white px-1 rounded font-bold uppercase text-[9px]">Zirconium</span>';
+                    else if (tank.source === 'ro') badge = '<span class="bg-blue-500 text-white px-1 rounded font-bold uppercase text-[9px]">RO</span>';
+                    else if (tank.type === 'rinse') badge = '<span class="bg-emerald-500 text-white px-1 rounded font-bold uppercase text-[9px]">Tap</span>';
+
+                    let limitDisplay = "";
+                    if(tank.id === '7-8') limitDisplay = "Dual Control";
+                    else limitDisplay = `${state.controlLimits[tank.id]} ${tank.unit} Max`;
+
+                    const btn = document.createElement('button');
+                    btn.className = `tank-card flex-1 text-left min-w-[175px] p-4 rounded-2xl border transition-all ${isActive ? 'active' : 'bg-slate-50 border-slate-200 hover:border-blue-300'}`;
+                    btn.onclick = () => { state.selectedTankId = tank.id; renderControlLimits(); updateCalculations(); };
+                    btn.innerHTML = `
+                        <div class="flex justify-between items-start mb-1 text-[10px] font-black text-slate-400 uppercase tracking-tighter">
+                            <span>Spray Stage ${idx + 1}</span> ${badge}
+                        </div>
+                        <div class="text-xs font-black text-slate-800 mb-3 h-8 leading-tight">${tank.name}</div>
+                        <div class="text-[10px] font-mono font-bold text-blue-700 bg-white p-1.5 rounded border border-slate-100 uppercase">
+                            ${limitDisplay}
+                        </div>
+                    `;
+                    container.appendChild(btn);
+                });
+            }
+
+            function initOverflowControls() {
+                const container = document.getElementById('overflow-controls');
+                if(!container) return;
+                container.innerHTML = '';
+                ["5", "6", "9", "10"].forEach(id => {
+                    const val = state.overflowRates[id];
+                    const config = getTankConfig(id);
+                    const source = config.source === 'ro' ? 'RO' : 'Tap';
+                    const sourceClass = config.source === 'ro' ? 'text-blue-600 bg-blue-100' : 'text-emerald-600 bg-emerald-100';
+                    
+                    const div = document.createElement('div');
+                    div.className = 'space-y-2';
+                    div.innerHTML = `
+                        <div class="flex justify-between text-[11px] font-bold text-slate-500 tracking-tighter">
+                            <div class="flex items-center gap-1">
+                                <span>Tank ${id} Overflow</span>
+                                <span class="text-[8px] font-bold px-1 rounded ${sourceClass}">${source}</span>
+                            </div>
+                            <span id="disp-flow-${id}" class="text-blue-600 font-mono font-black">${val.toLocaleString()} L/H</span>
+                        </div>
+                        <input type="range" id="input-overflow-${id}" min="0" max="25000" step="1" value="${val}" 
+                            class="w-full h-1.5 bg-slate-100 rounded-full appearance-none cursor-pointer accent-blue-600">
+                    `;
+                    container.appendChild(div);
+                    
+                    const input = div.querySelector('input');
+                    input.addEventListener('input', () => {
+                         const val = Number(input.value);
+                         safeSetText(`disp-flow-${id}`, val.toLocaleString() + " L/H");
+                         updateCalculations();
+                    });
+                });
+            }
+
+            function updateOverflowLabels() {
+                ["5", "6", "9", "10"].forEach(id => {
+                    const val = state.overflowRates[id];
+                    safeSetText(`disp-flow-${id}`, val.toLocaleString() + " L/H");
+                    
+                    const input = document.getElementById(`input-overflow-${id}`);
+                    if(input && Number(input.value) !== val) input.value = val;
+                });
+            }
+            
+            function renderControlLimits() {
+                const container = document.getElementById('limit-controls-dynamic');
+                if(!container) return;
+                
+                container.innerHTML = '';
+
+                const tank = getTankConfig(state.selectedTankId);
+                
+                if (tank.id === '7-8') {
+                    const div = document.createElement('div');
+                    div.innerHTML = `
+                         <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-1"><span>pH Min</span><span class="text-rose-600">${state.controlLimits["7-8_pH_min"]}</span></div>
+                                <input type="range" min="3" max="6" step="0.1" value="${state.controlLimits["7-8_pH_min"]}" class="w-full h-1.5 bg-rose-100 rounded-full accent-rose-600" oninput="state.controlLimits['7-8_pH_min'] = Number(this.value); updateCalculations();">
+                            </div>
+                             <div>
+                                <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-1"><span>pH Max</span><span class="text-rose-600">${state.controlLimits["7-8_pH_max"]}</span></div>
+                                <input type="range" min="4" max="7" step="0.1" value="${state.controlLimits["7-8_pH_max"]}" class="w-full h-1.5 bg-rose-100 rounded-full accent-rose-600" oninput="state.controlLimits['7-8_pH_max'] = Number(this.value); updateCalculations();">
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(div);
+                } else if (tank.type === 'rinse') {
+                    const limitVal = state.controlLimits[tank.id];
+                    const div = document.createElement('div');
+                    div.innerHTML = `
+                        <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-tighter">
+                            <span>Max Limit (${tank.unit})</span>
+                            <span class="text-rose-600 font-mono font-bold"><span id="disp-limit-${tank.id}">${limitVal}</span> ${tank.unit}</span>
+                        </div>
+                        <input type="range" id="input-limit-${tank.id}" min="${tank.unit === 'pH' ? 6 : 10}" max="${tank.unit === 'pH' ? 10 : 500}" step="${tank.unit === 'pH' ? 0.1 : 10}" value="${limitVal}" 
+                        class="w-full h-1.5 bg-rose-100 rounded-full appearance-none cursor-pointer accent-rose-600" oninput="updateCalculations()">
+                    `;
+                    container.appendChild(div);
+                } else {
+                    container.innerHTML = '<p class="text-[10px] text-slate-400 italic">No adjustable limits for this stage.</p>';
+                }
+            }
+
+            function renderRecommendation() {
+                const rec = calculateRecommendedRate(state.selectedTankId);
+                const tank = getTankConfig(state.selectedTankId);
+                
+                const recCard = document.getElementById('rec-card');
+                const zircCard = document.getElementById('zirc-toggle-card');
+
+                if (tank.type === 'rinse') {
+                    if(recCard) recCard.classList.remove('hide');
+                    if(zircCard) zircCard.classList.add('hide');
+                    safeSetText('val-rec-overflow', rec === Infinity ? "N/A" : (rec === 0 ? "0 (Safe)" : rec.toLocaleString()));
+                    safeSetText('txt-rec-tank', tank.id);
+                    safeSetText('txt-rec-limit', `${state.controlLimits[tank.id]} ${tank.unit}`);
+                } else {
+                    if(recCard) recCard.classList.add('hide');
+                    if(zircCard) zircCard.classList.remove('hide');
+                    const phBtn = document.getElementById('btn-zirc-ph');
+                    const ptBtn = document.getElementById('btn-zirc-pt');
+                    if(phBtn) phBtn.className = `flex-1 py-3 rounded-2xl text-xs font-black transition-all border ${state.activeSubParam === 'pH' ? 'bg-purple-600 text-white shadow-lg' : 'bg-slate-50 text-slate-400 border-slate-200'}`;
+                    if(ptBtn) ptBtn.className = `flex-1 py-3 rounded-2xl text-xs font-black transition-all border ${state.activeSubParam === 'pt' ? 'bg-purple-600 text-white shadow-lg' : 'bg-slate-50 text-slate-400 border-slate-200'}`;
+                }
+            }
+
+            window.updateZircParam = function(param) {
+                state.activeSubParam = param;
+                updateCalculations();
+            }
+
+            window.handleInitialValueChange = function(val) {
+                 if (state.selectedTankId === '7-8') state.initialTankValues[`7-8_${state.activeSubParam}`] = val;
+                 else state.initialTankValues[state.selectedTankId] = val;
+                 updateCalculations();
+            }
+
+            window.syncBatch = function(batchNum) {
+                if (batchNum === 2 && state.failHour6 > 0) {
+                    state.batch2Hour = state.failHour6;
+                    const el = document.getElementById('input-batch2-hour');
+                    if(el) el.value = state.failHour6;
+                    // Auto-enable if synced
+                    if(!state.batch2Enabled) toggleBatch(2);
+                    else updateCalculations();
+                } else if (batchNum === 3 && state.failHour10 > 0) {
+                    state.batch3Hour = state.failHour10;
+                    const el = document.getElementById('input-batch3-hour');
+                    if(el) el.value = state.failHour10;
+                    // Auto-enable if synced
+                    if(!state.batch3Enabled) toggleBatch(3);
+                    else updateCalculations();
+                }
+            }
+            
+            window.toggleBatch = function(batchNum) {
+                const btnId = batchNum === 2 ? 'btn-toggle-batch2' : 'btn-toggle-batch3';
+                
+                if (batchNum === 2) {
+                    state.batch2Enabled = !state.batch2Enabled;
+                    updateToggleBtnVisual(btnId, state.batch2Enabled);
+                } else if (batchNum === 3) {
+                    state.batch3Enabled = !state.batch3Enabled;
+                    updateToggleBtnVisual(btnId, state.batch3Enabled);
+                }
+                updateCalculations();
+            }
+            
+            function updateToggleBtnVisual(btnId, isOn) {
+                const btn = document.getElementById(btnId);
+                if(btn) {
+                    if(isOn) {
+                        btn.innerText = "ON";
+                        btn.className = "text-[9px] px-2 py-0.5 rounded font-bold transition-colors bg-emerald-600 text-white hover:bg-emerald-700";
+                    } else {
+                        btn.innerText = "OFF";
+                        btn.className = "text-[9px] px-2 py-0.5 rounded font-bold transition-colors bg-rose-600 text-white hover:bg-rose-700";
+                    }
+                }
+            }
+
+            window.applyAllRecommended = function() {
+                const newRates = { ...state.overflowRates };
+                ["5", "6", "9", "10"].forEach(id => {
+                    const rec = calculateRecommendedRate(id);
+                    if (rec !== Infinity) {
+                        newRates[id] = rec;
+                    }
+                });
+                
+                // 1. Update State
+                state.overflowRates = newRates;
+                
+                // 2. Force Update DOM Inputs to match State (CRITICAL FIX)
+                ["5", "6", "9", "10"].forEach(id => {
+                    const el = document.getElementById(`input-overflow-${id}`);
+                    if(el) el.value = newRates[id];
+                });
+
+                // 3. Recalculate
+                updateCalculations();
+            }
+            
+            window.setBatchPct = function(pct) {
+                state.batchChangePercent = pct;
+                document.querySelectorAll('.btn-batch').forEach(btn => {
+                    if(btn.innerText.includes(pct)) {
+                        btn.className = "btn-batch flex-1 py-2 rounded-xl text-xs font-bold border bg-blue-600 text-white border-blue-600 shadow-md";
+                    } else {
+                        btn.className = "btn-batch flex-1 py-2 rounded-xl text-xs font-bold border bg-white text-slate-400 border-slate-200 hover:bg-slate-50";
+                    }
+                });
+                updateCalculations();
+            }
+            
+            window.updateCalculations = updateCalculations;
+
+            function renderInitialValueControl() {
+                const tank = getTankConfig(state.selectedTankId);
+                let unit = tank.unit;
+                let val = state.initialTankValues[state.selectedTankId] || 0;
+                let min=0, max=5000, step=10;
+
+                if (state.selectedTankId === '7-8') {
+                    unit = tank.params[state.activeSubParam].unit;
+                    val = state.initialTankValues[`7-8_${state.activeSubParam}`];
+                    if(unit === 'pH') { min=1; max=14; step=0.1; }
+                    else { min=0; max=5; step=0.1; }
+                } else if (unit === 'pH') {
+                    min=1; max=14; step=0.1;
+                }
+
+                safeSetText('txt-init-tank-id', state.selectedTankId + (state.selectedTankId === '7-8' ? ` (${state.activeSubParam})` : ''));
+                safeSetText('disp-init-val', val);
+                safeSetText('txt-init-unit', unit || '');
+                
+                const input = document.getElementById('input-init-val');
+                if(input) {
+                    input.min = min; input.max = max; input.step = step; input.value = val;
+                }
+            }
+
+            function drawCharts(effDragOut, netFill, batchVol) {
+                drawPurityChart(effDragOut, batchVol);
+                drawStorageChart(netFill, batchVol);
+            }
+
+            function drawPurityChart(effDragOut, batchVol) {
+                const ctx = document.getElementById('purityChart').getContext('2d');
+                const tank = getTankConfig(state.selectedTankId);
+                const currentOverflow = state.overflowRates[state.selectedTankId] || 0;
+                
+                let unit = tank.unit;
+                let limit = state.controlLimits[state.selectedTankId];
+                let initialVal = state.initialTankValues[state.selectedTankId] || 0;
+                
+                if (state.selectedTankId === '7-8') {
+                    unit = tank.params[state.activeSubParam].unit;
+                    limit = tank.params[state.activeSubParam].max; 
+                    initialVal = state.initialTankValues[`7-8_${state.activeSubParam}`];
+                }
+
+                const isPH = unit === 'pH';
+                const prevConc = getPrevTankConc(state.selectedTankId, isPH);
+                const inletVal = isPH ? state.tapInletPH : (tank.source === 'ro' ? state.roInletCond : 10);
+                
+                const labels = [];
+                const data = [];
+                let ssVal = 0;
+                let failTime = -1; 
+
+                // --- Simulation with Reset Logic ---
+                let resetHour = state.tankResetHour;
+                
+                // Automatic Planning Sync: Overwrite resetHour if Tank 6 or 10 and ENABLED
+                if (state.selectedTankId === '6' && state.batch2Enabled) resetHour = state.batch2Hour;
+                if (state.selectedTankId === '10' && state.batch3Enabled) resetHour = state.batch3Hour;
+
+                const batchPct = state.batchChangePercent / 100;
+
+                if (tank.type === 'chem') {
+                    ssVal = initialVal;
+                    for(let h=0; h<=24; h++) { labels.push(h); data.push(initialVal); }
+                } else {
+                    // Start simulation
+                    let currentVal = initialVal;
+
+                    if (isPH) {
+                        const ohPrev = Math.pow(10, prevConc - 14);
+                        const ohIn = Math.pow(10, inletVal - 14);
+                        const ohSS = (effDragOut * ohPrev + currentOverflow * ohIn) / (effDragOut + currentOverflow);
+                        
+                        for (let h=0; h<=24; h++) {
+                            labels.push(h);
+                            
+                            // Check for Reset (Apply Mixing)
+                            if (h === resetHour && resetHour !== 0) {
+                                const ohCurr = Math.pow(10, currentVal - 14);
+                                const ohFresh = Math.pow(10, inletVal - 14);
+                                // New Mix = (Current * (1-Pct)) + (Fresh * Pct)
+                                const ohMix = (ohCurr * (1-batchPct)) + (ohFresh * batchPct);
+                                currentVal = 14 + Math.log10(ohMix);
+                            }
+
+                            data.push(currentVal);
+                            
+                            // Check Fail Time
+                            if (failTime === -1 && currentVal > limit) {
+                                failTime = h;
+                            }
+
+                            const ohCurrent = Math.pow(10, currentVal - 14);
+                            const ohNext = ohSS + (ohCurrent - ohSS) * Math.exp(-(currentOverflow / 3000));
+                            currentVal = 14 + Math.log10(ohNext);
+                        }
+                         ssVal = 14 + Math.log10(ohSS);
+
+                    } else {
+                        const ssCond = (effDragOut * prevConc + currentOverflow * inletVal) / (effDragOut + currentOverflow);
+                        ssVal = ssCond;
+                        
+                         for (let h=0; h<=24; h++) {
+                            labels.push(h);
+
+                            if (h === resetHour && resetHour !== 0) {
+                                // Linear Mixing
+                                currentVal = (currentVal * (1 - batchPct)) + (inletVal * batchPct);
+                            }
+
+                            data.push(currentVal);
+                            
+                            if (failTime === -1 && currentVal > limit) {
+                                failTime = h;
+                            }
+
+                            currentVal = ssCond + (currentVal - ssCond) * Math.exp(-(currentOverflow / 3000));
+                        }
+                    }
+                }
+                
+                // Store calculated fail hour globally for Planning use based on which tank is selected
+                if (state.selectedTankId === '6') state.failHour6 = failTime;
+                if (state.selectedTankId === '10') state.failHour10 = failTime;
+
+                safeSetText('chart-title-tank', `Tank ${state.selectedTankId} (${unit})`);
+                safeSetText('chart-source-val', `${prevConc} ${unit}`);
+                safeSetText('chart-target-val', `${limit} ${unit}`);
+                
+                const statusEl = document.getElementById('status-badge');
+                const statusText = document.getElementById('val-status-text');
+                
+                let isSafe = false;
+                if(state.selectedTankId === '7-8') {
+                    const min = state.controlLimits["7-8_pH_min"]; 
+                    const max = state.controlLimits["7-8_pH_max"];
+                    isSafe = (initialVal >= min && initialVal <= max);
+                } else {
+                    isSafe = ssVal < limit;
+                }
+
+                if(statusEl && statusText) {
+                    if(isSafe) {
+                        statusEl.className = "px-6 py-3 rounded-2xl border flex flex-col items-center shadow-md bg-emerald-50 border-emerald-100 text-emerald-600";
+                        statusText.innerText = "SAFE";
+                    } else {
+                        statusEl.className = "px-6 py-3 rounded-2xl border flex flex-col items-center shadow-md bg-rose-50 border-rose-100 text-rose-600";
+                        statusText.innerText = "RISK";
+                    }
+                }
+
+                if (purityChart) purityChart.destroy();
+                purityChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: `${unit} Level`,
+                            data: data,
+                            borderColor: state.selectedTankId === '7-8' ? '#9333ea' : '#3b82f6',
+                            backgroundColor: state.selectedTankId === '7-8' ? 'rgba(147, 51, 234, 0.1)' : 'rgba(59, 130, 246, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { 
+                                beginAtZero: !isPH, 
+                                min: isPH ? 4 : undefined,
+                                max: isPH ? 14 : undefined
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            annotation: {
+                                annotations: {
+                                    limitLine: {
+                                        type: 'line',
+                                        yMin: limit,
+                                        yMax: limit,
+                                        borderColor: '#f43f5e',
+                                        borderWidth: 2,
+                                        borderDash: [5, 5],
+                                        label: { content: 'Limit', enabled: true, position: 'end', backgroundColor: 'rgba(244, 63, 94, 0.8)' }
+                                    },
+                                    ...(resetHour !== 0 ? {
+                                        resetLine: {
+                                            type: 'line',
+                                            xMin: resetHour,
+                                            xMax: resetHour,
+                                            borderColor: '#f59e0b',
+                                            borderWidth: 2,
+                                            label: { content: `BATCH ${state.batchChangePercent}%`, enabled: true, position: 'top', backgroundColor: '#f59e0b' }
+                                        }
+                                    } : {})
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function drawStorageChart(netFill, batchVol) {
+                const ctx = document.getElementById('storageChart').getContext('2d');
+                
+                const labels = [];
+                const data = [];
+                
+                let currentStorage = state.roStorageCapacity; 
+                const batch2Hour = state.batch2Enabled ? state.batch2Hour : -1;
+                const batch3Hour = state.batch3Enabled ? state.batch3Hour : -1;
+
+                for (let h = 0; h <= 48; h++) {
+                    labels.push(h);
+                    
+                    if (h === 0) currentStorage -= batchVol;
+                    if (h === batch2Hour) currentStorage -= batchVol;
+                    if (h === batch3Hour) currentStorage -= batchVol;
+
+                    if (h > 0) currentStorage += netFill;
+
+                    currentStorage = Math.max(0, Math.min(state.roStorageCapacity, currentStorage));
+                    data.push(currentStorage);
+                }
+
+                if (storageChart) storageChart.destroy();
+                storageChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Storage (L)',
+                            data: data,
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            fill: true,
+                            borderWidth: 2,
+                            tension: 0 
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { max: state.roStorageCapacity * 1.1, beginAtZero: true }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            annotation: {
+                                annotations: {
+                                    capLine: {
+                                        type: 'line',
+                                        yMin: state.roStorageCapacity,
+                                        yMax: state.roStorageCapacity,
+                                        borderColor: '#94a3b8',
+                                        borderWidth: 2,
+                                        borderDash: [5, 5],
+                                        label: { content: 'Max Capacity', enabled: true, backgroundColor: 'rgba(148, 163, 184, 0.8)' }
+                                    },
+                                    ...(batch2Hour !== -1 ? {
+                                        batch2Line: {
+                                            type: 'line',
+                                            xMin: batch2Hour,
+                                            xMax: batch2Hour,
+                                            borderColor: '#6366f1',
+                                            borderWidth: 2,
+                                            borderDash: [2, 2],
+                                            label: { content: 'Batch 2', enabled: true, position: 'start', backgroundColor: '#6366f1' }
+                                        }
+                                    } : {}),
+                                    ...(batch3Hour !== -1 ? {
+                                        batch3Line: {
+                                            type: 'line',
+                                            xMin: batch3Hour,
+                                            xMax: batch3Hour,
+                                            borderColor: '#9333ea',
+                                            borderWidth: 2,
+                                            borderDash: [2, 2],
+                                            label: { content: 'Batch 3', enabled: true, position: 'start', backgroundColor: '#9333ea' }
+                                        }
+                                    } : {})
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Sync and Populate Logic
+            function populateUI() {
+                syncDOMToState();
+                initOverflowControls();
+                updateCalculations();
+            }
+
+            // Initial Load
+            loadState();
+            lucide.createIcons();
+            populateUI();
+        });
+    </script>
+</body>
+</html>
